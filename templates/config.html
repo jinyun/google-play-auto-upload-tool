@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}配置管理 - Google Play 上传工具{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow p-6">
+    <h1 class="text-2xl font-bold mb-6">配置管理</h1>
+
+    <form id="profileForm" class="space-y-4 mb-8">
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">配置名称</label>
+                <input type="text" name="name" required class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">包名</label>
+                <input type="text" name="package_name" required class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Service Account JSON 文件路径</label>
+            <input type="text" name="service_account_json" required class="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="credentials/xxx.json">
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <label class="flex items-center">
+                <input type="checkbox" name="proxy_enabled" class="mr-2">
+                启用代理
+            </label>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4" id="proxyFields" style="display: none;">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">代理类型</label>
+                <select name="proxy_type" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    <option value="http">HTTP</option>
+                    <option value="socks5">SOCKS5</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">主机</label>
+                <input type="text" name="proxy_host" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">端口</label>
+                <input type="number" name="proxy_port" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+        </div>
+
+        <button type="submit" class="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700">
+            添加配置
+        </button>
+    </form>
+
+    <h2 class="text-xl font-bold mb-4">已有配置</h2>
+    <div id="profileList" class="space-y-2">
+        {% for name, profile in profiles.items() %}
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+                <span class="font-medium">{{ name }}</span>
+                <span class="text-sm text-gray-500 ml-2">{{ profile.package_name }}</span>
+                <span class="text-sm text-gray-400 ml-2">
+                    {% if profile.proxy_enabled %}代理: {{ profile.proxy_type }}://{{ profile.proxy_host }}:{{ profile.proxy_port }}{% else %}无代理{% endif %}
+                </span>
+            </div>
+            <button onclick="deleteProfile('{{ name }}')" class="text-red-600 hover:text-red-800">删除</button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelector('input[name="proxy_enabled"]').addEventListener('change', function() {
+    document.getElementById('proxyFields').style.display = this.checked ? 'grid' : 'none';
+});
+
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+
+    const response = await fetch('/config/profile', {
+        method: 'POST',
+        body: formData
+    });
+
+    const result = await response.json();
+    if (result.message) {
+        location.reload();
+    }
+});
+
+async function deleteProfile(name) {
+    if (!confirm(`确定删除配置 "${name}" 吗？`)) return;
+
+    const response = await fetch(`/config/profile/${name}`, {
+        method: 'DELETE'
+    });
+
+    const result = await response.json();
+    if (result.message) {
+        location.reload();
+    }
+}
+</script>
+{% endblock %}

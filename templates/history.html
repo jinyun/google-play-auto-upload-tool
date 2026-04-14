@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}历史记录 - Google Play 上传工具{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow p-6">
+    <h1 class="text-2xl font-bold mb-6">上传历史</h1>
+
+    <div id="taskList" class="space-y-2">
+        {% for task in tasks %}
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+                <span class="font-medium">{{ task.file_name }}</span>
+                <span class="text-sm text-gray-500 ml-2">{{ task.profile_name }}</span>
+                <span class="text-sm text-gray-400 ml-2">{{ task.created_at }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                {% if task.status.value == 'completed' %}
+                <span class="text-green-600">✅ 完成</span>
+                <a href="/download/{{ task.id }}" class="text-blue-600 hover:underline">下载</a>
+                {% elif task.status.value == 'failed' %}
+                <span class="text-red-600">❌ 失败</span>
+                {% else %}
+                <span class="text-gray-600">{{ task.status.value }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function loadHistory() {
+    const response = await fetch('/api/tasks');
+    const tasks = await response.json();
+    renderHistory(tasks);
+}
+
+function renderHistory(tasks) {
+    const container = document.getElementById('taskList');
+    container.innerHTML = tasks.map(task => `
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+                <span class="font-medium">${task.file_name}</span>
+                <span class="text-sm text-gray-500 ml-2">${task.profile_name}</span>
+                <span class="text-sm text-gray-400 ml-2">${new Date(task.created_at).toLocaleString()}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                ${task.status === 'completed' ? 
+                    '<span class="text-green-600">✅ 完成</span> <a href="/download/' + task.id + '" class="text-blue-600 hover:underline">下载</a>' :
+                  task.status === 'failed' ?
+                    '<span class="text-red-600">❌ 失败</span>' :
+                    '<span class="text-gray-600">' + task.status + '</span>'}
+            </div>
+        </div>
+    `).join('');
+}
+
+loadHistory();
+setInterval(loadHistory, 5000);
+</script>
+{% endblock %}

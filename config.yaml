@@ -1,0 +1,8 @@
+# Google Play 自动上传工具配置
+output_dir: "./output"
+default_timeout: 600
+max_retries: 3
+poll_interval: 30
+
+# 账号配置
+profiles: {}

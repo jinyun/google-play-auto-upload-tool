@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}上传 - Google Play 上传工具{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow p-6">
+    <h1 class="text-2xl font-bold mb-6">上传 AAB 文件</h1>
+
+    <form id="uploadForm" class="space-y-4">
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">选择 AAB 文件</label>
+            <input type="file" id="fileInput" accept=".aab" required
+                class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">选择配置</label>
+            <select id="profileSelect" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">请选择配置...</option>
+                {% for name, profile in profiles.items() %}
+                <option value="{{ name }}">{{ name }} - {{ profile.package_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition">
+            上传
+        </button>
+    </form>
+
+    <div id="progressSection" class="mt-6 hidden">
+        <h3 class="text-lg font-medium mb-2">上传进度</h3>
+        <div id="progressList" class="space-y-2"></div>
+    </div>
+</div>
+
+<div class="mt-6 bg-white rounded-lg shadow p-6">
+    <h2 class="text-xl font-bold mb-4">最近任务</h2>
+    <div id="recentTasks" class="space-y-2">
+        {% for task in tasks %}
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+                <span class="font-medium">{{ task.file_name }}</span>
+                <span class="text-sm text-gray-500 ml-2">{{ task.profile_name }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                {% if task.status.value == 'completed' %}
+                <span class="text-green-600">✅ 完成</span>
+                <a href="/download/{{ task.id }}" class="text-blue-600 hover:underline">下载</a>
+                {% elif task.status.value == 'failed' %}
+                <span class="text-red-600">❌ 失败</span>
+                {% elif task.status.value in ['uploading', 'signing'] %}
+                <span class="text-yellow-600">⏳ {{ task.progress }}%</span>
+                {% else %}
+                <span class="text-gray-600">📋 待处理</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+ws.onmessage = function(event) {
+    const data = JSON.parse(event.data);
+    showNotification(data.message, data.status === 'completed' ? 'success' : 'info');
+    updateTaskProgress(data);
+};
+
+function showNotification(message, type) {
+    if (type === 'success') {
+        const notification = document.createElement('div');
+        notification.className = 'fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 5000);
+    }
+}
+
+function updateTaskProgress(data) {
+    loadRecentTasks();
+}
+
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('fileInput').files[0];
+    const profile = document.getElementById('profileSelect').value;
+
+    if (!file || !profile) {
+        alert('请选择文件和配置');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('profile', profile);
+
+    const response = await fetch('/upload', {
+        method: 'POST',
+        body: formData
+    });
+
+    const result = await response.json();
+    if (result.error) {
+        alert(result.error);
+    } else {
+        document.getElementById('progressSection').classList.remove('hidden');
+        loadRecentTasks();
+    }
+});
+
+async function loadRecentTasks() {
+    const response = await fetch('/api/tasks');
+    const tasks = await response.json();
+    renderTasks(tasks.slice(0, 10));
+}
+
+function renderTasks(tasks) {
+    const container = document.getElementById('recentTasks');
+    container.innerHTML = tasks.map(task => `
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+                <span class="font-medium">${task.file_name}</span>
+                <span class="text-sm text-gray-500 ml-2">${task.profile_name}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                ${task.status === 'completed' ? 
+                    '<span class="text-green-600">✅ 完成</span> <a href="/download/' + task.id + '" class="text-blue-600 hover:underline">下载</a>' :
+                  task.status === 'failed' ?
+                    '<span class="text-red-600">❌ 失败</span>' :
+                  task.status === 'uploading' || task.status === 'signing' ?
+                    '<span class="text-yellow-600">⏳ ' + task.progress + '%</span>' :
+                    '<span class="text-gray-600">📋 待处理</span>'}
+            </div>
+        </div>
+    `).join('');
+}
+
+loadRecentTasks();
+setInterval(loadRecentTasks, 3000);
+</script>
+{% endblock %}
